@@ -3904,7 +3904,7 @@
             const password = document.getElementById('loginPassword').value.trim();
             const role = document.getElementById('loginRole').value;
             
-            console.log('Login attempt:', { username, password, role });
+            console.log('Login attempt:', { username, role });
             
             // Validate required fields
             if (!username || !password || !role) {
@@ -3980,21 +3980,45 @@
         }
 
         // Notification toggle
+        let notificationOutsideClickHandler = null;
         function toggleNotifications() {
             const dropdown = document.getElementById('notificationDropdown');
-            dropdown.classList.toggle('hidden');
+            const isHidden = dropdown.classList.toggle('hidden');
             
-            // Close dropdown when clicking outside
-            if (!dropdown.classList.contains('hidden')) {
-                setTimeout(() => {
-                    document.addEventListener('click', function closeDropdown(e) {
-                        if (!e.target.closest('#notificationDropdown') && !e.target.closest('button[onclick="toggleNotifications()"]')) {
-                            dropdown.classList.add('hidden');
-                            document.removeEventListener('click', closeDropdown);
-                        }
-                    });
-                }, 100);
+            if (!isHidden) {
+                if (notificationOutsideClickHandler) {
+                    document.removeEventListener('click', notificationOutsideClickHandler);
+                    notificationOutsideClickHandler = null;
+                }
+                notificationOutsideClickHandler = function(e) {
+                    if (!e.target.closest('#notificationDropdown') && !e.target.closest('button[onclick="toggleNotifications()"]')) {
+                        dropdown.classList.add('hidden');
+                        document.removeEventListener('click', notificationOutsideClickHandler);
+                        notificationOutsideClickHandler = null;
+                    }
+                };
+                document.addEventListener('click', notificationOutsideClickHandler);
+            } else {
+                if (notificationOutsideClickHandler) {
+                    document.removeEventListener('click', notificationOutsideClickHandler);
+                    notificationOutsideClickHandler = null;
+                }
             }
+        }
+
+        // Basic HTML escaping to prevent XSS in dynamic templates
+        const __HTML_ESCAPE_MAP__ = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+            '`': '&#96;',
+            '=': '&#61;',
+            '/': '&#47;'
+        };
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"'`=\/]/g, function(char) { return __HTML_ESCAPE_MAP__[char]; });
         }
 
         function markAllAsRead() {
@@ -4127,8 +4151,8 @@
                 productCard.className = 'product-card glass-effect p-4 rounded-2xl text-center';
                 productCard.innerHTML = `
                     <div class="text-4xl mb-3">${product.image}</div>
-                    <h4 class="font-semibold text-sm mb-2" style="color: var(--text-primary)">${product.name}</h4>
-                    <p class="text-xs text-gray-600 mb-2">${product.category}</p>
+                    <h4 class="font-semibold text-sm mb-2" style="color: var(--text-primary)">${escapeHtml(product.name)}</h4>
+                    <p class="text-xs text-gray-600 mb-2">${escapeHtml(product.category)}</p>
                     <p class="font-bold text-green-600 mb-3">Rp ${product.price.toLocaleString()}</p>
                     <p class="text-xs text-gray-500 mb-3">Stok: ${product.stock}</p>
                     <button onclick="addToCart(${product.id})" class="btn-primary w-full text-white text-xs py-2 px-3 rounded-xl">
@@ -4395,7 +4419,7 @@
                         <div class="flex items-center space-x-3">
                             <span class="text-2xl">${item.image}</span>
                             <div>
-                                <div class="font-semibold text-sm">${item.name}</div>
+                                <div class="font-semibold text-sm">${escapeHtml(item.name)}</div>
                                 <div class="text-xs text-gray-600">Rp ${item.price.toLocaleString()}</div>
                             </div>
                         </div>
